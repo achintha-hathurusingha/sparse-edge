@@ -1,0 +1,2 @@
+engine,case,threads,median_ms,p90_ms,max_error
+sparse-edge,net_256,4,74.838,75.289,2.1e-6

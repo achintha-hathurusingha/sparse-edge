@@ -1,0 +1,5 @@
+engine,case,threads,median_ms,p90_ms,max_error
+pytorch,net_256,4,357.874,363.329,0
+pytorch-channels-last,net_256,4,263.781,266.988,1.3e-06
+pytorch-compiled,net_256,4,205.123,207.292,1.3e-06
+onnxruntime,net_256,4,250.818,251.843,1.2e-06

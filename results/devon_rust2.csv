@@ -1,0 +1,11 @@
+engine,case,threads,median_ms,p90_ms,max_error
+sparse-edge,c24_256,1,7.431,7.458,2.4e-6
+sparse-edge,c24_256,4,2.622,2.635,2.4e-6
+sparse-edge,c48_128,1,6.497,6.692,3.3e-6
+sparse-edge,c48_128,4,2.253,2.286,3.3e-6
+sparse-edge,c96_64,1,5.538,5.543,5.2e-6
+sparse-edge,c96_64,4,1.856,1.866,5.2e-6
+sparse-edge,c192_32,1,5.078,5.081,6.7e-6
+sparse-edge,c192_32,4,1.705,1.725,6.7e-6
+sparse-edge,c384_16,1,4.993,4.996,6.9e-6
+sparse-edge,c384_16,4,1.748,1.783,6.9e-6

@@ -97,8 +97,8 @@ adb shell "cd /data/local/tmp && chmod +x bench && taskset f0 ./bench 1,2,4 *.bi
 
 `taskset f0` picks CPUs 4 to 7. On many phones those are the fast cores, but check your model.
 
-The `max_error` column compares the phone's answer with PyTorch's, so the same run also checks correctness. The ARM code
-compiles, but **has not been run on an ARM chip yet**.
+The `max_error` column compares the phone's answer with PyTorch's, so the same run also checks correctness. The tests
+pass on GitHub's 64-bit ARM machines, but **speed on a phone has not been measured yet**.
 
 ## Tests
 

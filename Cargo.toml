@@ -1,0 +1,17 @@
+[package]
+name = "sparse-edge"
+version = "0.1.0"
+edition = "2021"
+description = "Fused, multi-core CPU inference for NAFNet-style image-restoration blocks"
+
+[dependencies]
+
+[profile.release]
+debug = 1
+lto = true
+codegen-units = 1
+
+[lints.clippy]
+needless_range_loop = "allow"
+too_many_arguments = "allow"
+missing_safety_doc = "allow"

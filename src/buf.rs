@@ -20,4 +20,13 @@ impl Buf {
         // SAFETY: as above, and `&mut self` makes the access exclusive.
         unsafe { std::slice::from_raw_parts_mut(self.0.as_mut_ptr().cast(), self.0.len() * 16) }
     }
+    /// Makes room for at least `n` floats. Old contents are only kept if there was room already.
+    pub fn grow(&mut self, n: usize) {
+        if self.0.len() * 16 < n {
+            *self = Buf::new(n);
+        }
+    }
+    pub fn first_mut(&mut self, n: usize) -> &mut [f32] {
+        &mut self.as_mut_slice()[..n]
+    }
 }

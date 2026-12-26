@@ -1,11 +1,17 @@
-//! Reads the small binary files written by `python/common.py`: a header, one block's weights, an input and the output
-//! PyTorch computed for it.
+//! Reads the small binary files written by `python/common.py`: a header, the weights, an input, and the output PyTorch
+//! computed for it.
 
+use crate::network::{NetworkShape, NetworkWeights};
 use crate::reference::{BlockWeights, Norm};
 use std::io;
 
+pub enum Model {
+    Block(BlockWeights),
+    Network(NetworkWeights),
+}
+
 pub struct Case {
-    pub weights: BlockWeights,
+    pub model: Model,
     pub h: usize,
     pub w: usize,
     pub x: Vec<f32>,
@@ -13,29 +19,49 @@ pub struct Case {
 }
 
 pub fn read(path: impl AsRef<std::path::Path>) -> io::Result<Case> {
-    let bytes = std::fs::read(path)?;
-    let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, m.to_string());
-    if bytes.len() < 24 || &bytes[..4] != b"SPE1" {
-        return Err(bad("not a SparseEdge case file"));
-    }
-    let word = |i: usize| <[u8; 4]>::try_from(&bytes[i * 4..i * 4 + 4]).unwrap();
-    let [c, h, w, kind] = [1, 2, 3, 4].map(|i| u32::from_le_bytes(word(i)) as usize);
-    let clamp = f32::from_le_bytes(word(5));
-    let norm = match kind {
-        0 => Norm::Layer { clamp },
-        1 => Norm::AffineClamp { clamp },
-        _ => return Err(bad("unknown norm type")),
+    parse(&std::fs::read(path)?).map_err(|m| io::Error::new(io::ErrorKind::InvalidData, m))
+}
+
+fn parse(bytes: &[u8]) -> Result<Case, String> {
+    let (magic, rest) = bytes.split_first_chunk::<4>().ok_or("empty file")?;
+    let mut words = rest.as_chunks::<4>().0.iter();
+    let mut int = || words.next().map(|b| u32::from_le_bytes(*b) as usize).ok_or("the header is cut short");
+    let norm = |kind: usize, clamp: usize| match kind {
+        0 => Ok(Norm::Layer { clamp: f32::from_bits(clamp as u32) }),
+        1 => Ok(Norm::AffineClamp { clamp: f32::from_bits(clamp as u32) }),
+        _ => Err("unknown norm type"),
     };
-    let f: Vec<f32> = bytes[24..].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
-    let (nw, n) = (BlockWeights::len(c), c * h * w);
-    if f.len() != nw + 2 * n {
-        return Err(bad("file has the wrong length"));
+    match magic {
+        b"SPE1" => {
+            let (c, h, w) = (int()?, int()?, int()?);
+            let norm = norm(int()?, int()?)?;
+            let f: Vec<f32> = words.map(|b| f32::from_le_bytes(*b)).collect();
+            let (weights, x, y) = split(&f, c * h * w)?;
+            if weights.len() != BlockWeights::len(c) {
+                return Err("wrong number of weights".into());
+            }
+            Ok(Case { model: Model::Block(BlockWeights::from_flat(c, norm, weights)), h, w, x, y })
+        }
+        b"SPN1" => {
+            let (h, w, width, middle, levels) = (int()?, int()?, int()?, int()?, int()?);
+            let full_size_norm = norm(int()?, int()?)?;
+            let norm = norm(int()?, int()?)?;
+            let down = (0..levels).map(|_| int()).collect::<Result<_, _>>()?;
+            let up = (0..levels).map(|_| int()).collect::<Result<_, _>>()?;
+            let shape = NetworkShape { width, down, middle, up, full_size_norm, norm };
+            let f: Vec<f32> = words.map(|b| f32::from_le_bytes(*b)).collect();
+            let (weights, x, y) = split(&f, 3 * h * w)?;
+            Ok(Case { model: Model::Network(NetworkWeights::from_flat(shape, weights)?), h, w, x, y })
+        }
+        _ => Err("not a SparseEdge case file".into()),
     }
-    Ok(Case {
-        weights: BlockWeights::from_flat(c, norm, &f[..nw]),
-        h,
-        w,
-        x: f[nw..nw + n].to_vec(),
-        y: f[nw + n..].to_vec(),
-    })
+}
+
+/// The weights, the input, and the expected output.
+type Parts<'a> = (&'a [f32], Vec<f32>, Vec<f32>);
+
+/// The last `2 * n` floats are the input and the expected output.
+fn split(f: &[f32], n: usize) -> Result<Parts<'_>, String> {
+    let (weights, io) = f.split_at(f.len().checked_sub(2 * n).ok_or("the file is cut short")?);
+    Ok((weights, io[..n].to_vec(), io[n..].to_vec()))
 }

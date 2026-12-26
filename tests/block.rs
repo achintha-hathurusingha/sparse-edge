@@ -1,5 +1,8 @@
 //! The fast block must match PyTorch, match the plain reference code, and not change with the thread count.
-use sparse_edge::{model_file, reference, Block, BlockWeights, Norm, Workspace};
+use sparse_edge::{
+    model_file::{self, Model},
+    reference, Block, BlockWeights, Norm, Workspace,
+};
 
 /// Small repeatable random numbers in [-1, 1).
 struct Rng(u64);
@@ -34,9 +37,10 @@ fn regression_matches_pytorch() {
     for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden")).unwrap() {
         let path = f.unwrap().path();
         let c = model_file::read(&path).unwrap();
-        assert_close(&reference::forward(&c.weights, &c.x, c.h, c.w), &c.y, &format!("reference {path:?}"));
+        let Model::Block(weights) = &c.model else { continue };
+        assert_close(&reference::forward(weights, &c.x, c.h, c.w), &c.y, &format!("reference {path:?}"));
         for t in [1, 3, 4] {
-            assert_close(&run(&c.weights, &c.x, c.h, c.w, t), &c.y, &format!("fast, {t} threads {path:?}"));
+            assert_close(&run(weights, &c.x, c.h, c.w, t), &c.y, &format!("fast, {t} threads {path:?}"));
         }
         n += 1;
     }

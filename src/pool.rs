@@ -5,7 +5,7 @@
 
 use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 type Job = *const (dyn Fn(usize) + Sync);
@@ -165,6 +165,17 @@ impl Pool {
         self.wake();
         f(0);
         wait_until(|| self.inner.left.load(Acquire) == 0);
+    }
+
+    /// Hands one item to each thread and calls `f(thread, item)`. There must not be more items than threads.
+    pub fn run_with<T: Send>(&mut self, items: impl Iterator<Item = T>, f: impl Fn(usize, T) + Sync) {
+        let items: Vec<_> = items.map(|i| Mutex::new(Some(i))).collect(); // each lock is taken once, so nobody waits
+        assert!(items.len() <= self.threads(), "more work items than threads");
+        self.run(&|t| {
+            if let Some(item) = items.get(t).and_then(|i| i.lock().unwrap().take()) {
+                f(t, item);
+            }
+        });
     }
 
     fn wake(&self) {

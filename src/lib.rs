@@ -7,9 +7,12 @@ pub mod block;
 pub mod buf;
 pub mod kernels;
 pub mod model_file;
+pub mod network;
+pub mod parallel;
 pub mod pool;
 pub mod reference;
 pub mod simd;
 
 pub use block::{Block, Workspace};
+pub use network::{Network, NetworkShape, NetworkWeights};
 pub use reference::{BlockWeights, Norm};
